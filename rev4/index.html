@@ -46,6 +46,7 @@ h1{font-size:clamp(32px,3.5vw,48px);line-height:1.12;letter-spacing:-.04em;font-
 article{background:var(--paper);border-radius:16px;max-height:90vh;overflow:auto;padding:22px 26px;max-width:580px;box-shadow:0 16px 60px #1d342520}
 article .meta{justify-content:space-between}article h2{font-size:26px}article h3{margin:17px 0 6px;font-size:16px;color:var(--jade)}article p{color:#3c524d;font-size:14px;line-height:1.7}article footer{font-size:12px;color:var(--smoke);margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
 @keyframes pulse{50%{opacity:.35}}
+.performing header,.performing .row{display:none}
 .kakao{background:#fbebc8;color:#64420c;border:1px solid #dfba6b;border-radius:12px;padding:14px 18px;margin:0 0 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.kakao p{flex:1 1 420px;font-size:15px}.kakao .khint{flex-basis:100%;font-size:13px;color:#7a5a24}.kbtn{background:var(--jade);color:#fff;border-radius:10px;padding:10px 18px;font-weight:650;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 @media(min-width:1024px) and (max-height:800px){main{max-width:min(1120px,143vh);padding-top:12px}header{margin-bottom:12px}h1{font-size:36px}.badge{height:50px}.headline{min-height:49px;padding:8px 22px}#board{margin-top:11px}.barline{min-height:39px;padding:9px 2.4%}#transport{margin:11px 0}#transport button{min-height:47px}.opts{padding:10px 0}}
 @media(max-width:850px){.opts{gap:15px}.opts label{gap:7px}.setting{gap:6px}#play{min-width:125px}.tools{gap:12px}#transport button{min-height:49px}}
@@ -478,16 +479,35 @@ const nodes=systems.map(([m,x,data,w,h],j)=>{
 const pitchName=p=>['도','도♯','레','미♭','미','파','파♯','솔','라♭','라','시♭','시'][p%12]+(Math.floor(p/12)-1);
 const show=(el,text)=>{if($(el).textContent!==text)$(el).textContent=text};
 function message(s=''){$('message').hidden=!s;show('message',s)}
-function draw(m){
- if(m===shown)return;
+// Show as many systems as fit above the transport buttons. The page stays
+// still while the current system is on it and turns when its last system starts.
+let pageStart=-1,pageEnd=-1;
+function room(){
+ const sheet=$('sheet'),cs=getComputedStyle(sheet);
+ const w=sheet.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+ const top=sheet.getBoundingClientRect().top+scrollY+parseFloat(cs.paddingTop);
+ const below=document.querySelector('.barline').offsetHeight+$('transport').offsetHeight+28;
+ return {w,h:innerHeight-top-below}
+}
+function layout(j){
+ const {w,h}=room(),tall=i=>systems[i][4]*w/systems[i][3]+1;
+ let a=j,b=j,used=tall(j);
+ while(b+1<systems.length&&(b-a<1||used+tall(b+1)<=h))used+=tall(++b);
+ while(b===systems.length-1&&a>0&&used+tall(a-1)<=h)used+=tall(--a);
+ pageStart=a;pageEnd=b
+}
+function draw(m,force){
+ if(m===shown&&!force)return;
  shown=m;
  let j=0;while(j<systems.length-1&&systems[j+1][0]<=m)j++;
  const [a,x]=systems[j],left=x[m-a],width=x[m-a+1]-left,mark=$('mark');
- const first=Math.min(j,systems.length-2);
- nodes.forEach((el,i)=>{el.hidden=i<first||i>first+1});
+ if(force||j<pageStart||j>pageEnd||(j===pageEnd&&j<systems.length-1))layout(j);
+ nodes.forEach((el,i)=>{el.hidden=i<pageStart||i>pageEnd});
  mark.style.left=left+'%';mark.style.width=width+'%';nodes[j].prepend(mark);
  show('bar',m||'♪');show('barunit',m?'마디':'예비박')
 }
+let resizing;
+addEventListener('resize',()=>{clearTimeout(resizing);resizing=setTimeout(()=>{if(shown>=0){const m=shown;shown=-1;draw(m,true)}},150)});
 function micUI(o){
  $('level').style.transform='scaleX('+clip((20*Math.log10((o?.level||0)+1e-6)+74)/61,0,1)+')';
  show('pitch',!take?(needMic()?'대기':'꺼짐'):!take.an?'꺼짐':o?.p&&o.q>.56&&o.level>=take.p.floor?pitchName(Math.round(o.p)):'듣는 중')
@@ -558,7 +578,9 @@ function buttonUI(){
  $('record').classList.toggle('active',!!take?.recording);$('record').querySelector('b').textContent=take?.recording?'녹음 중':'마이크 녹음';
  show('btn',pending?'준비 중…':!active?'반주 시작':paused?'이어가기':'일시정지');
  $('icon').setAttribute('d',active&&!paused?'M5 4h5v16H5z M14 4h5v16h-5z':'M6 3L21 12 6 21Z');
- document.body.classList.toggle('performing',active)
+ const was=document.body.classList.contains('performing');
+ document.body.classList.toggle('performing',active);
+ if(was!==active&&shown>=0){const m=shown;shown=-1;draw(m,true)}
 }
 function schedule(y,now){
  const p=y.p;
