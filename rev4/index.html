@@ -47,6 +47,8 @@ article{background:var(--paper);border-radius:16px;max-height:90vh;overflow:auto
 article .meta{justify-content:space-between}article h2{font-size:26px}article h3{margin:17px 0 6px;font-size:16px;color:var(--jade)}article p{color:#3c524d;font-size:14px;line-height:1.7}article footer{font-size:12px;color:var(--smoke);margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
 @keyframes pulse{50%{opacity:.35}}
 .performing header,.performing .row{display:none}
+.dim{position:absolute;top:0;bottom:0;background:var(--paper);opacity:.74;pointer-events:none;z-index:1}.edge{position:absolute;top:7%;bottom:7%;width:9px;border:3px solid var(--jade);border-right:0;border-radius:4px 0 0 4px;pointer-events:none;z-index:2}.edge.end{border-right:3px solid var(--jade);border-left:0;border-radius:0 4px 4px 0;transform:translateX(-100%)}
+@media print{.dim,.edge{display:none}}
 .kakao{background:#fbebc8;color:#64420c;border:1px solid #dfba6b;border-radius:12px;padding:14px 18px;margin:0 0 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.kakao p{flex:1 1 420px;font-size:15px}.kakao .khint{flex-basis:100%;font-size:13px;color:#7a5a24}.kbtn{background:var(--jade);color:#fff;border-radius:10px;padding:10px 18px;font-weight:650;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 @media(min-width:1024px) and (max-height:800px){main{max-width:min(1120px,143vh);padding-top:12px}header{margin-bottom:12px}h1{font-size:36px}.badge{height:50px}.headline{min-height:49px;padding:8px 22px}#board{margin-top:11px}.barline{min-height:39px;padding:9px 2.4%}#transport{margin:11px 0}#transport button{min-height:47px}.opts{padding:10px 0}}
 @media(max-width:850px){.opts{gap:15px}.opts label{gap:7px}.setting{gap:6px}#play{min-width:125px}.tools{gap:12px}#transport button{min-height:49px}}
@@ -564,9 +566,23 @@ function startHint(){
  if(from===63)return '여섯 번의 클릭 뒤 첼로와 피아노가 함께 들어옵니다.';
  return '여섯 번의 클릭이 끝나면 '+from+'마디부터 시작합니다.'
 }
+// Fade the bars outside the chosen passage and flag where it starts and stops.
+function markRange(){
+ nodes.forEach((el,i)=>{
+  el.querySelectorAll('.dim,.edge').forEach(n=>n.remove());
+  const [a,x]=systems[i],z=a+x.length-2;
+  const add=(cls,l,r,label)=>{const d=document.createElement('div');d.className=cls;d.style.left=l+'%';if(r!=null)d.style.width=(r-l)+'%';
+   if(label){const t=document.createElement('span');t.textContent=label;d.appendChild(t)}el.appendChild(d)};
+  if(z<from||a>=to){add('dim',0,100);return}
+  if(from>a)add('dim',x[0],x[from-a]);
+  if(to-1<z)add('dim',x[to-a],100);
+  if(from>0&&from>=a&&from<=z)add('edge',x[from-a]);
+  if(to<88&&to-1>=a&&to-1<=z)add('edge end',x[to-a])
+ })
+}
 function preview(){
  if(take)return;
- draw(from);show('state','연주 준비');show('hint',startHint());show('tempoTxt',$('speed').value+' %');
+ markRange();draw(from);show('state','연주 준비');show('hint',startHint());show('tempoTxt',$('speed').value+' %');
  show('timer','00:00');micUI(null);$('board').classList.remove('waiting');
  $('sens').disabled=!needMic()
 }
